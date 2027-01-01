@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 
+import argparse
+from pathlib import Path
+
 import requests
-import sys
 
 def resolve_handle(handle: str):
     """
@@ -49,14 +51,7 @@ def download_repo(did: str, pds: str, out_path: str) -> None:
                 if chunk:
                     f.write(chunk)
 
-def main():
-    if len(sys.argv) not in (2, 3):
-        print(f"usage: {sys.argv[0]} handle.bsky.social [out.car]")
-        sys.exit(2)
-
-    handle = sys.argv[1].lstrip("@")
-    out_path = sys.argv[2] if len(sys.argv) == 3 else f"{handle}.car"
-
+def grab_one(handle: str, out_path: str) -> None:
     did = resolve_handle(handle)
     did_doc = get_did_doc(did)
     pds = extract_pds(did_doc)
@@ -70,6 +65,35 @@ def main():
 
     download_repo(did, pds, out_path)
     print(f"saved:  {out_path}")
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Download a Bluesky user's ATProto repo as a CAR file."
+    )
+    parser.add_argument(
+        "handles",
+        metavar="handle.bsky.social",
+        nargs="+",
+        help="One or more Bluesky handles to grab repos for",
+    )
+    parser.add_argument(
+        "-o", "--output-dir",
+        default=".",
+        help="Directory to save the .car files to (default: current directory)",
+    )
+    args = parser.parse_args()
+
+    handles = [h.lstrip("@") for h in args.handles]
+
+    out_dir = Path(args.output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    for handle in handles:
+        out_path = out_dir / f"{handle}.car"
+        try:
+            grab_one(handle, out_path)
+        except Exception as e:
+            print(f"failed: {handle}: {e}")
 
 if __name__ == "__main__":
     main()
