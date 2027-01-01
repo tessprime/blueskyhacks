@@ -63,7 +63,6 @@ async def find_like_uri(
             print(f"BadRequestError for {actor_did} on {pds}: {e.response.content}", file=sys.stderr)
             return None
         for record in resp.records:
-            print(record, post_uri)
             if getattr(getattr(record.value, "subject", None), "uri", None) == post_uri:
                 return record.uri
         cursor = resp.cursor

@@ -4,11 +4,13 @@
 import sys
 import json
 import asyncio
+import argparse
+import datetime
 import urllib.request
 import urllib.parse
 
 import supersecret
-from atproto import AsyncClient
+from atproto import AsyncClient, models
 
 
 def resolve_handle(handle: str) -> str:
@@ -57,12 +59,16 @@ def parse_input(arg: str) -> tuple[str, str, str]:
 
 
 async def main():
-    if len(sys.argv) != 2:
-        print(f"Usage: {sys.argv[0]} <bsky-url-or-at-uri>", file=sys.stderr)
+    parser = argparse.ArgumentParser(description="Like any ATProto record given a bsky.app URL or AT URI.")
+    parser.add_argument("target", help="bsky.app URL or AT URI of the record to like")
+    parser.add_argument("--update", metavar="AT_URI", help="AT URI of an existing like record to update instead of creating a new one")
+    args = parser.parse_args()
+
+    if args.update and not args.update.startswith("at://"):
+        print(f"--update must be an at:// URI, got: {args.update}", file=sys.stderr)
         sys.exit(1)
 
-    authority, collection, rkey = parse_input(sys.argv[1])
-
+    authority, collection, rkey = parse_input(args.target)
     did = authority if authority.startswith("did:") else resolve_handle(authority)
     pds = get_pds(did)
     cid = fetch_record_cid(pds, did, collection, rkey)
@@ -76,9 +82,29 @@ async def main():
         supersecret.getSecret("bsky.app", "username"),
         supersecret.getSecret("bsky.app", "api_token"),
     )
-    print(client)
-    result = await client.like(at_uri, cid)
-    print(f"Liked: {result.uri}")
+
+    if args.update:
+        parts = args.update[len("at://"):].split("/", 2)
+        if len(parts) != 3:
+            print(f"Invalid --update AT URI: {args.update}", file=sys.stderr)
+            sys.exit(1)
+        like_repo, like_collection, like_rkey = parts
+        record = models.AppBskyFeedLike.Record(
+            subject=models.ComAtprotoRepoStrongRef.Main(uri=at_uri, cid=cid),
+            created_at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z"),
+        )
+        result = await client.com.atproto.repo.put_record(
+            models.ComAtprotoRepoPutRecord.Data(
+                repo=like_repo,
+                collection=like_collection,
+                rkey=like_rkey,
+                record=record,
+            )
+        )
+        print(f"Updated: {result.uri}")
+    else:
+        result = await client.like(at_uri, cid)
+        print(f"Liked: {result.uri}")
 
 
 asyncio.get_event_loop().run_until_complete(main())

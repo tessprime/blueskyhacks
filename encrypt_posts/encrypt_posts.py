@@ -84,6 +84,7 @@ def main():
 
     public_key_json, private_key = minimal_key_json()
     encrypted_post = encrypt_post_badly(post_content, public_key_json)
+    print(public_key_json)
     print("Encrypted post:", encrypted_post)
 
     # validate
