@@ -46,5 +46,6 @@ async def main():
     for key, record in blocked.records.items():
         unblocks.append(client.app.bsky.graph.block.delete(client.me.did, key.split("/")[-1]))
     res = await tqdm.gather(*unblocks)
-    
-asyncio.get_event_loop().run_until_complete(main())
+   
+if __name__ == "__main__": 
+    asyncio.run(main())
